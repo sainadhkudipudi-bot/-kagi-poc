@@ -36,6 +36,7 @@
   <p>An attacker could show any form here under a real <code>p.kagi.com</code> address. This upload box is <b>inert</b>: the file stays in your browser and is never uploaded.</p>
   <input type="file" id="file">
   <p id="fileInfo"></p>
+  <div id="preview" style="margin-top: 10px;"></div>
 </div>
 
 <h3>Log</h3>
@@ -83,14 +84,67 @@
   document.getElementById('flipOn').onclick = () => send(true);
   document.getElementById('flipOff').onclick = () => send(false);
 
-  // 3. Inert file input: shows the name only, never uploads
-  document.getElementById('file').onchange = (e) => {
-    const f = e.target.files[0];
-    if (f) {
-      document.getElementById('fileInfo').textContent = 'Selected "' + f.name + '" (' + f.size + ' bytes). Not uploaded anywhere.';
-      log('File selected locally (not sent): ' + f.name);
-    }
-  };
+// 3. Inert file input: shows info and local preview, never uploads
+let currentObjectUrl = null;
+
+document.getElementById('file').onchange = (e) => {
+  const f = e.target.files[0];
+  const fileInfo = document.getElementById('fileInfo');
+  const preview = document.getElementById('preview');
+
+  // Clear previous preview and free up memory
+  preview.innerHTML = '';
+  if (currentObjectUrl) {
+    URL.revokeObjectURL(currentObjectUrl);
+    currentObjectUrl = null;
+  }
+
+  if (!f) {
+    fileInfo.textContent = '';
+    return;
+  }
+
+  fileInfo.textContent = `Selected "${f.name}" (${f.size} bytes). Not uploaded anywhere.`;
+  log('File selected locally (not sent): ' + f.name);
+
+  // Trigger preview based on file type
+  if (f.type.startsWith('image/')) {
+    currentObjectUrl = URL.createObjectURL(f);
+    const img = document.createElement('img');
+    img.src = currentObjectUrl;
+    img.alt = f.name;
+    img.style.maxWidth = '100%';
+    img.style.maxHeight = '300px';
+    img.style.borderRadius = '4px';
+    preview.appendChild(img);
+
+  } else if (f.type === 'application/pdf') {
+    currentObjectUrl = URL.createObjectURL(f);
+    const iframe = document.createElement('iframe');
+    iframe.src = currentObjectUrl;
+    iframe.style.width = '100%';
+    iframe.style.height = '400px';
+    iframe.style.border = '1px solid #ccc';
+    preview.appendChild(iframe);
+
+  } else if (f.type.startsWith('text/') || /\.(json|csv|md|js|html|css)$/i.test(f.name)) {
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const pre = document.createElement('pre');
+      // Use textContent so HTML/JS files are displayed safely as text and don't execute
+      pre.textContent = event.target.result.slice(0, 5000); 
+      pre.style.maxHeight = '300px';
+      pre.style.overflow = 'auto';
+      pre.style.background = '#f4f4f4';
+      pre.style.padding = '8px';
+      preview.appendChild(pre);
+    };
+    reader.readAsText(f);
+
+  } else {
+    preview.textContent = 'Preview not available for this file type.';
+  }
+};
 </script>
 </body>
 </html>
